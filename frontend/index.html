@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>⛓ PyChain — Blockchain Explorer</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:      #0a0a0f;
+    --surface: #111118;
+    --card:    #16161f;
+    --border:  #2a2a3a;
+    --accent:  #7c3aed;
+    --accent2: #06b6d4;
+    --accent3: #10b981;
+    --warn:    #f59e0b;
+    --danger:  #ef4444;
+    --text:    #e2e2f0;
+    --muted:   #6b6b8a;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'Space Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,58,237,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,58,237,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #root { position: relative; z-index: 1; }
+
+  /* ── Layout ── */
+  .app { display: flex; flex-direction: column; min-height: 100vh; }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    height: 64px;
+    background: rgba(10,10,15,0.9);
+    backdrop-filter: blur(10px);
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--font-head);
+    font-size: 1.3rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    white-space: nowrap;
+  }
+
+  nav { display: flex; gap: 0.25rem; flex: 1; }
+
+  .nav-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .nav-btn:hover { background: rgba(124,58,237,0.1); color: var(--text); }
+  .nav-btn.active { background: rgba(124,58,237,0.2); color: var(--accent); }
+
+  .node-selector {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+  .node-selector label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
+  .node-input {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 6px;
+    width: 200px;
+  }
+
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--danger);
+    animation: pulse 2s infinite;
+  }
+  .status-dot.online { background: var(--accent3); }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  main { flex: 1; padding: 2rem; max-width: 1400px; margin: 0 auto; width: 100%; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: rgba(124,58,237,0.3); }
+
+  .card-title {
+    font-family: var(--font-head);
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 1rem;
+  }
+
+  /* ── Grid ── */
+  .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; }
+  @media(max-width:900px) {
+    .grid-4 { grid-template-columns: 1fr 1fr; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .grid-3 { grid-template-columns: 1fr; }
+  }
+
+  /* ── Stat card ── */
+  .stat-val {
+    font-family: var(--font-head);
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 0.3rem;
+    background: linear-gradient(135deg, var(--text), var(--muted));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+
+  /* ── Blocks list ── */
+  .block-row {
+    display: grid;
+    grid-template-columns: 60px 1fr 1fr 80px 80px;
+    gap: 1rem;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 0.5rem;
+    transition: all 0.15s;
+    cursor: pointer;
+    font-size: 0.78rem;
+  }
+  .block-row:hover { background: rgba(124,58,237,0.07); border-color: var(--accent); }
+  .block-row.selected { background: rgba(124,58,237,0.12); border-color: var(--accent); }
+
+  .block-idx {
+    font-family: var(--font-head);
+    font-weight: 800;
+    font-size: 1.1rem;
+    color: var(--accent);
+  }
+
+  .hash-short {
+    font-size: 0.72rem;
+    color: var(--accent2);
+    font-family: var(--font-mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── Tags ── */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 20px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .tag-purple { background: rgba(124,58,237,0.2); color: var(--accent); }
+  .tag-cyan   { background: rgba(6,182,212,0.15); color: var(--accent2); }
+  .tag-green  { background: rgba(16,185,129,0.15); color: var(--accent3); }
+  .tag-warn   { background: rgba(245,158,11,0.15); color: var(--warn); }
+
+  /* ── Buttons ── */
+  .btn {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    padding: 0.55rem 1.2rem;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #9333ea);
+    color: white;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(124,58,237,0.4); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-danger {
+    background: rgba(239,68,68,0.15);
+    border: 1px solid rgba(239,68,68,0.3);
+    color: var(--danger);
+  }
+  .btn-danger:hover { background: rgba(239,68,68,0.25); }
+
+  /* ── Form ── */
+  .form-group { margin-bottom: 1rem; }
+  .form-label { display: block; font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.4rem; }
+
+  .form-input, .form-textarea {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: 8px;
+    transition: border-color 0.15s;
+    outline: none;
+  }
+  .form-input:focus, .form-textarea:focus { border-color: var(--accent); }
+  .form-textarea { resize: vertical; min-height: 80px; }
+
+  /* ── Tx row ── */
+  .tx-row {
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin-bottom: 0.4rem;
+    font-size: 0.72rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+  .tx-row:hover { background: rgba(6,182,212,0.04); }
+
+  /* ── Monospace detail ── */
+  .mono-detail {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+    font-size: 0.72rem;
+    word-break: break-all;
+    color: var(--accent2);
+    line-height: 1.6;
+  }
+
+  /* ── Toast ── */
+  .toast-wrap {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .toast {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.8rem 1.2rem;
+    font-size: 0.78rem;
+    max-width: 360px;
+    animation: slideIn 0.25s ease;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .toast.ok     { border-color: var(--accent3); }
+  .toast.err    { border-color: var(--danger); }
+  .toast.warn   { border-color: var(--warn); }
+  @keyframes slideIn { from { transform: translateX(100%); opacity:0; } to { transform: translateX(0); opacity:1; } }
+
+  /* ── Loader ── */
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Progress bar (mining) ── */
+  .progress-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 0.5rem;
+  }
+  .progress-bar-inner {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    animation: loading 1.5s ease-in-out infinite;
+    width: 60%;
+  }
+  @keyframes loading {
+    0%  { transform: translateX(-100%); }
+    100%{ transform: translateX(250%); }
+  }
+
+  .section-title {
+    font-family: var(--font-head);
+    font-size: 1.4rem;
+    font-weight: 800;
+    margin-bottom: 1.5rem;
+    letter-spacing: -0.02em;
+  }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+
+  .empty { color: var(--muted); font-size: 0.8rem; text-align: center; padding: 2rem; }
+
+  .scroll-area { max-height: 420px; overflow-y: auto; padding-right: 4px; }
+  .scroll-area::-webkit-scrollbar { width: 4px; }
+  .scroll-area::-webkit-scrollbar-track { background: transparent; }
+  .scroll-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .kv-row { display: flex; gap: 1rem; margin-bottom: 0.5rem; font-size: 0.75rem; }
+  .kv-key { color: var(--muted); min-width: 120px; flex-shrink: 0; }
+  .kv-val { color: var(--text); word-break: break-all; }
+  .kv-val.accent  { color: var(--accent); }
+  .kv-val.cyan    { color: var(--accent2); }
+  .kv-val.green   { color: var(--accent3); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+// ── Utilities ──────────────────────────────────────────────────────
+
+const short = (s, n=12) => s ? `${s.slice(0,n)}…` : '—';
+const fmt = n => (n||0).toLocaleString();
+
+async function api(node, path, opts={}) {
+  const r = await fetch(`${node}${path}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+  });
+  if (!r.ok) {
+    const e = await r.json().catch(()=>({error: r.statusText}));
+    throw new Error(e.error || r.statusText);
+  }
+  return r.json();
+}
+
+// ── Toast system ───────────────────────────────────────────────────
+
+let _toastId = 0;
+let _setToastsGlobal = null;
+
+function toast(msg, type='ok') {
+  const id = ++_toastId;
+  _setToastsGlobal?.(prev => [...prev, { id, msg, type }]);
+  setTimeout(() => {
+    _setToastsGlobal?.(prev => prev.filter(t => t.id !== id));
+  }, 4000);
+}
+
+function Toasts() {
+  const [toasts, setToasts] = useState([]);
+  useEffect(() => { _setToastsGlobal = setToasts; }, []);
+  const icons = { ok: '✓', err: '✕', warn: '⚠' };
+  return (
+    <div className="toast-wrap">
+      {toasts.map(t => (
+        <div key={t.id} className={`toast ${t.type}`}>
+          <span style={{color: t.type==='ok'?'var(--accent3)':t.type==='err'?'var(--danger)':'var(--warn)'}}>
+            {icons[t.type]}
+          </span>
+          {t.msg}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Stat Card ─────────────────────────────────────────────────────
+
+function StatCard({ label, value, accent }) {
+  return (
+    <div className="card">
+      <div className="stat-val" style={accent?{background:`linear-gradient(135deg,${accent},var(--muted))`,WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent'}:{}}>{value}</div>
+      <div className="stat-label">{label}</div>
+    </div>
+  );
+}
+
+// ── Dashboard tab ─────────────────────────────────────────────────
+
+function Dashboard({ node, status, chain, onRefresh }) {
+  const [selectedBlock, setSelectedBlock] = useState(null);
+  const [mining, setMining] = useState(false);
+  const [minerAddr, setMinerAddr] = useState('');
+
+  const mine = async () => {
+    if (!minerAddr.trim()) { toast('Enter miner address', 'warn'); return; }
+    setMining(true);
+    try {
+      const res = await api(node, '/mine', { method:'POST', body: JSON.stringify({ miner_address: minerAddr }) });
+      toast(`Block #${res.index} mined! nonce=${res.nonce}`, 'ok');
+      onRefresh();
+    } catch(e) { toast(e.message, 'err'); }
+    finally { setMining(false); }
+  };
+
+  const blocks = chain?.blocks || [];
+  const pending = status?.pending_tx || 0;
+
+  return (
+    <div>
+      <div className="grid-4">
+        <StatCard label="Chain Height" value={fmt(status?.height ?? 0)} accent="var(--accent)"/>
+        <StatCard label="Pending TXs" value={fmt(pending)} accent="var(--warn)"/>
+        <StatCard label="Difficulty" value={status?.difficulty ?? 0} accent="var(--accent2)"/>
+        <StatCard label="Peers" value={(status?.peers||[]).length} accent="var(--accent3)"/>
+      </div>
+
+      <div className="grid-2">
+        {/* Block chain */}
+        <div className="card">
+          <div className="card-title">⛓ Latest Blocks</div>
+          <div className="scroll-area">
+            {blocks.length === 0 && <div className="empty">No blocks</div>}
+            {[...blocks].reverse().map(b => (
+              <div
+                key={b.hash}
+                className={`block-row ${selectedBlock?.hash===b.hash?'selected':''}`}
+                onClick={() => setSelectedBlock(selectedBlock?.hash===b.hash?null:b)}
+              >
+                <span className="block-idx">#{b.header.index}</span>
+                <div>
+                  <div className="hash-short">{b.hash}</div>
+                  <div style={{fontSize:'0.65rem',color:'var(--muted)',marginTop:'2px'}}>
+                    prev: {short(b.header.previous_hash,16)}
+                  </div>
+                </div>
+                <div style={{fontSize:'0.65rem',color:'var(--muted)'}}>
+                  {b.transactions?.length || 0} tx
+                  <br/>nonce={b.header.nonce}
+                </div>
+                <span className="tag tag-purple">{b.header.difficulty}★</span>
+                <span className="tag tag-green">✓ PoW</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Block detail / mine */}
+        <div>
+          {selectedBlock ? (
+            <div className="card" style={{marginBottom:'1rem'}}>
+              <div className="card-title">Block #{selectedBlock.header.index} Detail</div>
+              <div className="kv-row"><span className="kv-key">Hash</span><span className="kv-val cyan">{selectedBlock.hash}</span></div>
+              <div className="kv-row"><span className="kv-key">Prev Hash</span><span className="kv-val" style={{color:'var(--muted)'}}>{short(selectedBlock.header.previous_hash,20)}</span></div>
+              <div className="kv-row"><span className="kv-key">Merkle Root</span><span className="kv-val" style={{color:'var(--muted)'}}>{short(selectedBlock.header.merkle_root,20)}</span></div>
+              <div className="kv-row"><span className="kv-key">Nonce</span><span className="kv-val accent">{selectedBlock.header.nonce}</span></div>
+              <div className="kv-row"><span className="kv-key">Miner</span><span className="kv-val green">{selectedBlock.header.miner||'—'}</span></div>
+              <div className="kv-row"><span className="kv-key">Timestamp</span><span className="kv-val">{selectedBlock.header.timestamp ? new Date(selectedBlock.header.timestamp*1000).toLocaleString() : 'genesis'}</span></div>
+              <hr className="divider"/>
+              <div className="card-title">Transactions ({selectedBlock.transactions?.length})</div>
+              {(selectedBlock.transactions||[]).map(tx => (
+                <div key={tx.tx_id} className="tx-row">
+                  <div>
+                    <div style={{color:'var(--warn)',fontSize:'0.65rem'}}>{short(tx.tx_id)}</div>
+                    <div style={{fontSize:'0.65rem',color:'var(--muted)',marginTop:'2px'}}>
+                      {short(tx.sender,14)} → {short(tx.recipient,14)}
+                    </div>
+                  </div>
+                  <span className="tag tag-cyan">{tx.amount} coins</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="card">
+            <div className="card-title">⛏ Mine Block</div>
+            <div className="form-group">
+              <label className="form-label">Miner Address</label>
+              <input
+                className="form-input"
+                placeholder="0x..."
+                value={minerAddr}
+                onChange={e=>setMinerAddr(e.target.value)}
+              />
+            </div>
+            <button className="btn btn-primary" onClick={mine} disabled={mining} style={{width:'100%'}}>
+              {mining ? <><span className="spinner"/>&nbsp;Mining…</> : '⛏ Mine Pending Block'}
+            </button>
+            {mining && <div className="progress-bar"><div className="progress-bar-inner"/></div>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Wallet tab ────────────────────────────────────────────────────
+
+function WalletTab({ node }) {
+  const [wallets, setWallets] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('wallets')||'[]'); } catch { return []; }
+  });
+  const [balances, setBalances] = useState({});
+  const [selected, setSelected] = useState(null);
+  const [sendTo, setSendTo] = useState('');
+  const [sendAmount, setSendAmount] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const save = (ws) => {
+    setWallets(ws);
+    try { localStorage.setItem('wallets', JSON.stringify(ws)); } catch {}
+  };
+
+  // Generate wallet client-side using a simple EC approach
+  // We call the node to get a generated wallet (backend does crypto)
+  const genWallet = async () => {
+    try {
+      // Use the backend's /wallet/new endpoint (we'll add a note) or use embedded js
+      // Since we can't run crypto in browser easily, we'll use a workaround:
+      // generate random keys via the demo endpoint
+      const res = await api(node, '/wallet/new');
+      const newWallets = [...wallets, { ...res, name: `Wallet ${wallets.length+1}` }];
+      save(newWallets);
+      toast('New wallet created!', 'ok');
+    } catch(e) {
+      toast(`Cannot connect to node: ${e.message}`, 'err');
+    }
+  };
+
+  const fetchBalance = async (addr) => {
+    try {
+      const r = await api(node, `/balance/${addr}`);
+      setBalances(prev => ({ ...prev, [addr]: r.balance }));
+    } catch {}
+  };
+
+  useEffect(() => {
+    wallets.forEach(w => fetchBalance(w.address));
+  }, [wallets, node]);
+
+  const send = async () => {
+    if (!selected) { toast('Select a wallet', 'warn'); return; }
+    if (!sendTo.trim()) { toast('Enter recipient address', 'warn'); return; }
+    const amt = parseInt(sendAmount);
+    if (!amt || amt <= 0) { toast('Invalid amount', 'warn'); return; }
+
+    setSending(true);
+    try {
+      // Get nonce
+      const nonceRes = await api(node, `/nonce/${selected.address}`);
+      const nonce = nonceRes.next_nonce;
+
+      // Sign via backend sign helper
+      const res = await api(node, '/wallet/sign_tx', {
+        method: 'POST',
+        body: JSON.stringify({
+          private_key: selected.private_key,
+          public_key:  selected.public_key,
+          sender:      selected.address,
+          recipient:   sendTo,
+          amount:      amt,
+          nonce:       nonce,
+        }),
+      });
+
+      // Submit
+      const submit = await api(node, '/transactions/new', {
+        method: 'POST',
+        body: JSON.stringify(res.transaction),
+      });
+
+      toast(`TX ${submit.tx_id?.slice(0,12)}… submitted!`, 'ok');
+      setSendTo('');
+      setSendAmount('');
+      setTimeout(() => fetchBalance(selected.address), 500);
+    } catch(e) { toast(e.message, 'err'); }
+    finally { setSending(false); }
+  };
+
+  const removeWallet = (idx) => {
+    const ws = wallets.filter((_,i)=>i!==idx);
+    save(ws);
+    if (selected && selected === wallets[idx]) setSelected(null);
+  };
+
+  return (
+    <div className="grid-2">
+      <div>
+        <div className="card" style={{marginBottom:'1rem'}}>
+          <div className="card-title">💼 My Wallets</div>
+          {wallets.length === 0 && <div className="empty">No wallets yet. Generate one!</div>}
+          {wallets.map((w,i) => (
+            <div
+              key={w.address}
+              className={`block-row ${selected?.address===w.address?'selected':''}`}
+              style={{gridTemplateColumns:'1fr auto auto'}}
+              onClick={()=>setSelected(w)}
+            >
+              <div>
+                <div style={{fontFamily:'var(--font-head)',fontWeight:700,fontSize:'0.85rem'}}>{w.name}</div>
+                <div className="hash-short" style={{marginTop:2}}>{w.address}</div>
+              </div>
+              <span className="tag tag-green">{balances[w.address]??'?'} coins</span>
+              <button className="btn btn-danger" style={{padding:'0.2rem 0.5rem',fontSize:'0.65rem'}}
+                onClick={e=>{e.stopPropagation();removeWallet(i);}}>✕</button>
+            </div>
+          ))}
+          <button className="btn btn-primary" onClick={genWallet} style={{width:'100%',marginTop:'1rem'}}>
+            + Generate New Wallet
+          </button>
+        </div>
+      </div>
+
+      <div>
+        {selected && (
+          <div className="card" style={{marginBottom:'1rem'}}>
+            <div className="card-title">🔑 {selected.name}</div>
+            <div className="kv-row"><span className="kv-key">Address</span><span className="kv-val cyan">{selected.address}</span></div>
+            <div className="kv-row"><span className="kv-key">Balance</span><span className="kv-val green">{balances[selected.address]??'…'} coins</span></div>
+            <div className="kv-row"><span className="kv-key">Public Key</span><span className="kv-val" style={{color:'var(--muted)',fontSize:'0.65rem'}}>{short(selected.public_key,24)}</span></div>
+            <details style={{marginTop:'0.5rem'}}>
+              <summary style={{cursor:'pointer',fontSize:'0.72rem',color:'var(--warn)'}}>⚠ Show Private Key</summary>
+              <div className="mono-detail" style={{marginTop:'0.5rem',fontSize:'0.65rem'}}>{selected.private_key}</div>
+            </details>
+          </div>
+        )}
+
+        <div className="card">
+          <div className="card-title">📤 Send Transaction</div>
+          {!selected && <div className="empty" style={{padding:'1rem'}}>Select a wallet to send from</div>}
+          {selected && <>
+            <div className="form-group">
+              <label className="form-label">From</label>
+              <div className="mono-detail" style={{fontSize:'0.72rem'}}>{selected.address}</div>
+            </div>
+            <div className="form-group">
+              <label className="form-label">To Address</label>
+              <input className="form-input" placeholder="0x..." value={sendTo} onChange={e=>setSendTo(e.target.value)}/>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Amount (coins)</label>
+              <input className="form-input" type="number" min="1" placeholder="10" value={sendAmount} onChange={e=>setSendAmount(e.target.value)}/>
+            </div>
+            <button className="btn btn-primary" onClick={send} disabled={sending} style={{width:'100%'}}>
+              {sending ? <><span className="spinner"/>&nbsp;Signing &amp; Sending…</> : '📤 Sign &amp; Send'}
+            </button>
+          </>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Explorer tab ──────────────────────────────────────────────────
+
+function Explorer({ node, chain }) {
+  const [query, setQuery] = useState('');
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const search = async () => {
+    if (!query.trim()) return;
+    setLoading(true);
+    setResult(null);
+    try {
+      // Try as address
+      if (query.startsWith('0x') && query.length === 42) {
+        const [bal, nonceRes] = await Promise.all([
+          api(node, `/balance/${query}`),
+          api(node, `/nonce/${query}`),
+        ]);
+        setResult({ type:'address', address:query, balance:bal.balance, nonce:nonceRes.next_nonce });
+        return;
+      }
+      // Try as block hash (64 hex chars)
+      if (/^[0-9a-f]{64}$/i.test(query)) {
+        const blocks = chain?.blocks || [];
+        const b = blocks.find(bl => bl.hash === query);
+        if (b) { setResult({ type:'block', block:b }); return; }
+      }
+      // Try as tx id
+      const blocks = chain?.blocks || [];
+      for (const b of blocks) {
+        const tx = b.transactions?.find(t => t.tx_id === query);
+        if (tx) { setResult({ type:'tx', tx, blockIndex:b.header.index }); return; }
+      }
+      setResult({ type:'notfound' });
+    } catch(e) {
+      toast(e.message, 'err');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="card" style={{marginBottom:'1.5rem'}}>
+        <div className="card-title">🔍 Explorer — Search by Address / Block Hash / TX ID</div>
+        <div style={{display:'flex',gap:'0.75rem'}}>
+          <input
+            className="form-input"
+            placeholder="0x address, block hash (64 hex), or tx_id…"
+            value={query}
+            onChange={e=>setQuery(e.target.value)}
+            onKeyDown={e=>e.key==='Enter'&&search()}
+            style={{flex:1}}
+          />
+          <button className="btn btn-primary" onClick={search} disabled={loading}>
+            {loading ? <span className="spinner"/> : 'Search'}
+          </button>
+        </div>
+      </div>
+
+      {result && result.type === 'address' && (
+        <div className="card">
+          <div className="card-title">📍 Address</div>
+          <div className="kv-row"><span className="kv-key">Address</span><span className="kv-val cyan">{result.address}</span></div>
+          <div className="kv-row"><span className="kv-key">Balance</span><span className="kv-val green">{result.balance} coins</span></div>
+          <div className="kv-row"><span className="kv-key">Next Nonce</span><span className="kv-val accent">{result.nonce}</span></div>
+        </div>
+      )}
+      {result && result.type === 'block' && (
+        <div className="card">
+          <div className="card-title">⛓ Block #{result.block.header.index}</div>
+          <div className="kv-row"><span className="kv-key">Hash</span><span className="kv-val cyan">{result.block.hash}</span></div>
+          <div className="kv-row"><span className="kv-key">Prev Hash</span><span className="kv-val" style={{color:'var(--muted)'}}>{result.block.header.previous_hash}</span></div>
+          <div className="kv-row"><span className="kv-key">Nonce</span><span className="kv-val accent">{result.block.header.nonce}</span></div>
+          <div className="kv-row"><span className="kv-key">Miner</span><span className="kv-val green">{result.block.header.miner}</span></div>
+          <div className="kv-row"><span className="kv-key">Transactions</span><span className="kv-val">{result.block.transactions?.length}</span></div>
+        </div>
+      )}
+      {result && result.type === 'tx' && (
+        <div className="card">
+          <div className="card-title">💸 Transaction (in block #{result.blockIndex})</div>
+          <div className="kv-row"><span className="kv-key">TX ID</span><span className="kv-val cyan">{result.tx.tx_id}</span></div>
+          <div className="kv-row"><span className="kv-key">From</span><span className="kv-val">{result.tx.sender}</span></div>
+          <div className="kv-row"><span className="kv-key">To</span><span className="kv-val">{result.tx.recipient}</span></div>
+          <div className="kv-row"><span className="kv-key">Amount</span><span className="kv-val green">{result.tx.amount} coins</span></div>
+          <div className="kv-row"><span className="kv-key">Nonce</span><span className="kv-val accent">{result.tx.nonce}</span></div>
+          <div className="kv-row"><span className="kv-key">Signature</span><span className="kv-val" style={{fontSize:'0.65rem',color:'var(--muted)'}}>{short(result.tx.signature,32)}</span></div>
+        </div>
+      )}
+      {result && result.type === 'notfound' && (
+        <div className="card"><div className="empty">Nothing found for that query.</div></div>
+      )}
+
+      {/* All transactions */}
+      <div className="card" style={{marginTop:'1.5rem'}}>
+        <div className="card-title">💸 All Transactions (latest first)</div>
+        <div className="scroll-area">
+          {(chain?.blocks||[]).flatMap(b=>(b.transactions||[]).map(tx=>({...tx,blockIndex:b.header.index})))
+            .reverse()
+            .slice(0,50)
+            .map(tx => (
+              <div key={tx.tx_id} className="tx-row">
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{color:'var(--warn)',fontSize:'0.65rem'}}>{short(tx.tx_id)}</div>
+                  <div style={{fontSize:'0.65rem',color:'var(--muted)',marginTop:2}}>
+                    Block #{tx.blockIndex} · {short(tx.sender,14)} → {short(tx.recipient,14)}
+                  </div>
+                </div>
+                <span className="tag tag-cyan">{tx.amount}</span>
+                <span className="tag tag-purple">nonce {tx.nonce}</span>
+              </div>
+            ))}
+          {(chain?.blocks||[]).length <= 1 && <div className="empty">No transactions yet</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Network tab ───────────────────────────────────────────────────
+
+function NetworkTab({ node, status, onRefresh }) {
+  const [peers, setPeers] = useState([]);
+  const [newPeer, setNewPeer] = useState('');
+  const [peerStatuses, setPeerStatuses] = useState({});
+  const [syncing, setSyncing] = useState(false);
+
+  useEffect(() => {
+    if (status?.peers) setPeers(status.peers);
+  }, [status]);
+
+  const addPeer = async () => {
+    if (!newPeer.trim()) return;
+    try {
+      await api(node, '/peers/register', { method:'POST', body: JSON.stringify({ peer_url: newPeer }) });
+      toast(`Peer ${newPeer} added`, 'ok');
+      setNewPeer('');
+      onRefresh();
+    } catch(e) { toast(e.message, 'err'); }
+  };
+
+  const pingPeer = async (url) => {
+    try {
+      const r = await api(url, '/status');
+      setPeerStatuses(prev => ({ ...prev, [url]: { ok:true, height:r.height } }));
+    } catch {
+      setPeerStatuses(prev => ({ ...prev, [url]: { ok:false } }));
+    }
+  };
+
+  useEffect(() => { peers.forEach(pingPeer); }, [peers]);
+
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      const r = await api(node, '/sync', { method:'POST' });
+      toast(`Sync: ${r.status}. Height: ${r.height}`, 'ok');
+      onRefresh();
+    } catch(e) { toast(e.message, 'err'); }
+    finally { setSyncing(false); }
+  };
+
+  return (
+    <div>
+      <div className="grid-2">
+        <div className="card">
+          <div className="card-title">🌐 Connected Peers</div>
+          {peers.length === 0 && <div className="empty">No peers connected</div>}
+          {peers.map(p => {
+            const s = peerStatuses[p];
+            return (
+              <div key={p} className="block-row" style={{gridTemplateColumns:'1fr auto auto'}}>
+                <div>
+                  <div style={{fontSize:'0.8rem'}}>{p}</div>
+                  {s && <div style={{fontSize:'0.65rem',color:'var(--muted)',marginTop:2}}>
+                    height={s.height??'?'}
+                  </div>}
+                </div>
+                <span className={`tag ${s?.ok?'tag-green':'tag-warn'}`}>
+                  {s ? (s.ok?'online':'offline') : '…'}
+                </span>
+                <button className="btn btn-outline" style={{padding:'0.2rem 0.6rem',fontSize:'0.65rem'}}
+                  onClick={()=>pingPeer(p)}>ping</button>
+              </div>
+            );
+          })}
+
+          <hr className="divider"/>
+          <div style={{display:'flex',gap:'0.5rem',marginTop:'0.5rem'}}>
+            <input
+              className="form-input"
+              placeholder="http://127.0.0.1:5001"
+              value={newPeer}
+              onChange={e=>setNewPeer(e.target.value)}
+              onKeyDown={e=>e.key==='Enter'&&addPeer()}
+              style={{flex:1}}
+            />
+            <button className="btn btn-primary" onClick={addPeer}>+ Add</button>
+          </div>
+        </div>
+
+        <div>
+          <div className="card" style={{marginBottom:'1rem'}}>
+            <div className="card-title">🔄 Chain Sync</div>
+            <p style={{fontSize:'0.78rem',color:'var(--muted)',marginBottom:'1rem',lineHeight:1.6}}>
+              Trigger sync with all known peers. The longest valid chain wins (Nakamoto consensus).
+            </p>
+            <button className="btn btn-primary" onClick={sync} disabled={syncing} style={{width:'100%'}}>
+              {syncing ? <><span className="spinner"/>&nbsp;Syncing…</> : '🔄 Sync with Peers'}
+            </button>
+          </div>
+
+          <div className="card">
+            <div className="card-title">📡 This Node</div>
+            <div className="kv-row"><span className="kv-key">URL</span><span className="kv-val cyan">{node}</span></div>
+            <div className="kv-row"><span className="kv-key">Height</span><span className="kv-val accent">{status?.height}</span></div>
+            <div className="kv-row"><span className="kv-key">Tip Hash</span><span className="kv-val" style={{color:'var(--muted)',fontSize:'0.7rem'}}>{short(status?.tip_hash,24)}</span></div>
+            <div className="kv-row"><span className="kv-key">Difficulty</span><span className="kv-val">{status?.difficulty}</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Mempool tab ───────────────────────────────────────────────────
+
+function MempoolTab({ node }) {
+  const [pending, setPending] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const fetch = async () => {
+    setLoading(true);
+    try {
+      const r = await api(node, '/transactions/pending');
+      setPending(r.transactions || []);
+    } catch(e) { toast(e.message,'err'); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { fetch(); }, [node]);
+
+  return (
+    <div className="card">
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'1rem'}}>
+        <div className="card-title" style={{marginBottom:0}}>⏳ Mempool ({pending.length} pending)</div>
+        <button className="btn btn-outline" onClick={fetch} disabled={loading}>
+          {loading ? <span className="spinner"/> : '↺ Refresh'}
+        </button>
+      </div>
+
+      {pending.length === 0 && <div className="empty">Mempool is empty</div>}
+      <div className="scroll-area">
+        {pending.map(tx => (
+          <div key={tx.tx_id} className="tx-row" style={{flexDirection:'column',alignItems:'stretch',gap:'0.4rem'}}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+              <span style={{color:'var(--warn)',fontSize:'0.7rem'}}>{short(tx.tx_id,20)}</span>
+              <span className="tag tag-cyan">{tx.amount} coins</span>
+            </div>
+            <div style={{fontSize:'0.65rem',color:'var(--muted)'}}>
+              From: {short(tx.sender,20)}
+            </div>
+            <div style={{fontSize:'0.65rem',color:'var(--muted)'}}>
+              To:   {short(tx.recipient,20)} · nonce={tx.nonce}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Main App ──────────────────────────────────────────────────────
+
+const TABS = ['dashboard','wallet','explorer','network','mempool'];
+const TAB_LABELS = { dashboard:'Dashboard', wallet:'Wallet', explorer:'Explorer', network:'Network', mempool:'Mempool' };
+
+function App() {
+  const [tab,    setTab]    = useState('dashboard');
+  const [node,   setNode]   = useState('http://127.0.0.1:5000');
+  const [nodeInput, setNodeInput] = useState('http://127.0.0.1:5000');
+  const [status, setStatus] = useState(null);
+  const [chain,  setChain]  = useState(null);
+  const [online, setOnline] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const pollRef = useRef(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [s, c] = await Promise.all([
+        api(node, '/status'),
+        api(node, '/chain'),
+      ]);
+      setStatus(s);
+      setChain(c);
+      setOnline(true);
+    } catch {
+      setOnline(false);
+    }
+  }, [node]);
+
+  // Polling every 3 seconds
+  useEffect(() => {
+    refresh();
+    pollRef.current = setInterval(refresh, 3000);
+    return () => clearInterval(pollRef.current);
+  }, [refresh]);
+
+  const connectNode = () => {
+    setNode(nodeInput.replace(/\/$/,''));
+    toast('Connecting to ' + nodeInput, 'ok');
+  };
+
+  return (
+    <div className="app">
+      <header>
+        <div className="logo">⛓ PyChain</div>
+        <nav>
+          {TABS.map(t => (
+            <button key={t} className={`nav-btn ${tab===t?'active':''}`} onClick={()=>setTab(t)}>
+              {TAB_LABELS[t]}
+            </button>
+          ))}
+        </nav>
+        <div className="node-selector">
+          <div className={`status-dot ${online?'online':''}`}/>
+          <label>Node</label>
+          <input
+            className="node-input"
+            value={nodeInput}
+            onChange={e=>setNodeInput(e.target.value)}
+            onKeyDown={e=>e.key==='Enter'&&connectNode()}
+          />
+          <button className="btn btn-outline" style={{padding:'0.3rem 0.7rem',fontSize:'0.7rem'}} onClick={connectNode}>
+            Connect
+          </button>
+        </div>
+      </header>
+
+      <main>
+        {!online && (
+          <div className="card" style={{marginBottom:'1.5rem',borderColor:'var(--danger)'}}>
+            <div style={{display:'flex',alignItems:'center',gap:'0.75rem',color:'var(--danger)',fontSize:'0.8rem'}}>
+              <span>⚠</span>
+              <span>Cannot connect to <strong>{node}</strong>. Start a node with: <code style={{background:'rgba(239,68,68,0.1)',padding:'0.1rem 0.4rem',borderRadius:4}}>python node_runner.py --port 5000</code></span>
+            </div>
+          </div>
+        )}
+
+        {tab === 'dashboard' && <Dashboard node={node} status={status} chain={chain} onRefresh={refresh}/>}
+        {tab === 'wallet'    && <WalletTab node={node}/>}
+        {tab === 'explorer'  && <Explorer node={node} chain={chain}/>}
+        {tab === 'network'   && <NetworkTab node={node} status={status} onRefresh={refresh}/>}
+        {tab === 'mempool'   && <MempoolTab node={node}/>}
+      </main>
+
+      <Toasts/>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
